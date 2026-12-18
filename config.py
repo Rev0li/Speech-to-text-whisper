@@ -10,6 +10,7 @@ DEFAULTS = {
     "model":    "small",
     "language": "fr",
     "hotkey":   "f9",
+    "vocabulary": "",
 }
 
 _DEFAULT_TOML = """\
@@ -27,6 +28,10 @@ model = "small"
 # Langue : "fr" | "en" | "auto"
 # "auto" laisse Whisper détecter automatiquement
 language = "fr"
+
+# Mots à reconnaître (noms propres, termes techniques), ~80 mots au plus (Whisper ignore le surplus).
+# Exemple : vocabulary = "Vocabulaire : Docker, pull request, commit."
+vocabulary = ""
 
 # Raccourci global — Windows uniquement (sous Linux, le bind est géré par Hyprland).
 # Une seule touche, ex. "f9". Syntaxe des combos : voir la doc du module Python `keyboard`.

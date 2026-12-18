@@ -25,9 +25,10 @@ PID_FILE = Path(tempfile.gettempdir()) / "whisper-type.pid"
 _config = cfg.load()
 MODEL_SIZE = _config["model"]
 LANGUAGE   = _config["language"]
+VOCABULARY = _config["vocabulary"]
 
 recorder    = core.Recorder()
-transcriber = core.Transcriber(MODEL_SIZE, LANGUAGE)
+transcriber = core.Transcriber(MODEL_SIZE, LANGUAGE, VOCABULARY)
 
 
 def notify(title, msg="", icon="dialog-information"):

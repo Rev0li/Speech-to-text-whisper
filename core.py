@@ -110,9 +110,10 @@ class Recorder:
 class Transcriber:
     """Charge un modèle faster-whisper (lazy) et transcrit des WAV en texte."""
 
-    def __init__(self, model_size, language="auto"):
+    def __init__(self, model_size, language="auto", vocabulary=""):
         self.model_size = model_size
         self.language = language
+        self.vocabulary = vocabulary
         self._model = None
 
     @property
@@ -138,5 +139,6 @@ class Transcriber:
             language=_resolve_language(self.language),
             beam_size=5,
             vad_filter=True,
+            initial_prompt=self.vocabulary or None,
         )
         return " ".join(s.text.strip() for s in segments).strip()

@@ -27,10 +27,11 @@ APP_ID = "whisper-type"
 _config = cfg.load()
 MODEL_SIZE = _config["model"]
 LANGUAGE   = _config["language"]
+VOCABULARY = _config["vocabulary"]
 HOTKEY     = _config["hotkey"]
 
 recorder    = core.Recorder()
-transcriber = core.Transcriber(MODEL_SIZE, LANGUAGE)
+transcriber = core.Transcriber(MODEL_SIZE, LANGUAGE, VOCABULARY)
 
 
 def notify(title, msg=""):

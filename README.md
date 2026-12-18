@@ -64,6 +64,7 @@ Everything lives in `~/.config/whisper-type/config.toml` (created with defaults 
 ```toml
 model = "small"     # tiny | base | small | medium
 language = "fr"     # "fr" | "en" | "auto"
+vocabulary = ""     # names and jargon to recognize, e.g. "Vocabulaire : Docker, pull request, commit."
 hotkey = "f9"       # Windows only — Linux bind is managed by Hyprland
 ```
 

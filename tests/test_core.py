@@ -184,7 +184,7 @@ class TestTranscriber:
 
         assert result == "bonjour le monde"
         fake_model.transcribe.assert_called_once_with(
-            "fake.wav", language=None, beam_size=5, vad_filter=True
+            "fake.wav", language=None, beam_size=5, vad_filter=True, initial_prompt=None
         )
 
     def test_transcribe_passes_through_explicit_language(self):
@@ -196,8 +196,17 @@ class TestTranscriber:
         t.transcribe("fake.wav")
 
         fake_model.transcribe.assert_called_once_with(
-            "fake.wav", language="fr", beam_size=5, vad_filter=True
+            "fake.wav", language="fr", beam_size=5, vad_filter=True, initial_prompt=None
         )
+
+    def test_transcribe_passes_vocabulary_as_initial_prompt(self):
+        t = core.Transcriber(model_size="tiny", language="fr", vocabulary="Docker, Caddy")
+        t._model = Mock()
+        t._model.transcribe.return_value = ([], None)
+
+        t.transcribe("fake.wav")
+
+        assert t._model.transcribe.call_args.kwargs["initial_prompt"] == "Docker, Caddy"
 
     def test_transcribe_loads_model_lazily_if_not_loaded(self):
         t = core.Transcriber(model_size="tiny", language="fr")
