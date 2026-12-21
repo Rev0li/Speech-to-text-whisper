@@ -6,6 +6,7 @@ entrée Windows (voir TICKET-03).
 """
 
 import logging
+import re
 import tempfile
 import threading
 import wave
@@ -16,6 +17,16 @@ log = logging.getLogger(__name__)
 def _resolve_language(language):
     """Convertit la valeur de config en argument attendu par faster-whisper."""
     return None if language == "auto" else language
+
+
+def apply_replacements(text, replacements):
+    """Corrige les mots mal entendus : {"entendu": "voulu"}, sans tenir compte de la casse."""
+    for heard in sorted(replacements, key=len, reverse=True):
+        pattern = r"\s+".join(re.escape(w) for w in heard.split())
+        if pattern:
+            wanted = replacements[heard]
+            text = re.sub(rf"(?<!\w){pattern}(?!\w)", lambda _: wanted, text, flags=re.IGNORECASE)
+    return text
 
 
 class Recorder:
@@ -33,31 +44,37 @@ class Recorder:
     def is_recording(self):
         return self._recording
 
-    def start(self):
+    def start(self) -> bool:
+        """Ouvre le micro. Retourne False s'il est inaccessible."""
         import sounddevice as sd
-
-        with self._lock:
-            if self._recording:
-                return
-            self._recording = True
-            self._frames = []
 
         def callback(indata, frames, time_info, status):
             if self._recording:
                 self._frames.append(indata.copy())
 
-        try:
-            self._stream = sd.InputStream(
-                samplerate=self.samplerate,
-                channels=self.channels,
-                dtype="int16",
-                callback=callback,
-            )
-            self._stream.start()
-        except Exception as e:
-            log.error(f"Microphone inaccessible : {e}")
-            with self._lock:
+        # Verrou gardé pendant l'ouverture : un stop() immédiat attend le flux
+        # au lieu de le laisser ouvert.
+        with self._lock:
+            if self._recording:
+                return True
+            self._recording = True
+            self._frames = []
+            try:
+                self._stream = sd.InputStream(
+                    samplerate=self.samplerate,
+                    channels=self.channels,
+                    dtype="int16",
+                    callback=callback,
+                )
+                self._stream.start()
+            except Exception as e:
+                log.error(f"Microphone inaccessible : {e}")
                 self._recording = False
+                if self._stream:
+                    self._stream.close()
+                    self._stream = None
+                return False
+        return True
 
     def stop(self):
         """Arrête l'enregistrement et écrit un WAV temporaire.
@@ -71,16 +88,16 @@ class Recorder:
             if not self._recording:
                 return None
             self._recording = False
+            if self._stream:
+                self._stream.stop()
+                self._stream.close()
+                self._stream = None
+            frames = self._frames
 
-        if self._stream:
-            self._stream.stop()
-            self._stream.close()
-            self._stream = None
-
-        if not self._frames:
+        if not frames:
             return None
 
-        audio = np.concatenate(self._frames, axis=0).flatten()
+        audio = np.concatenate(frames, axis=0).flatten()
 
         with tempfile.NamedTemporaryFile(suffix=".wav", delete=False) as f:
             wav_path = f.name
@@ -110,10 +127,11 @@ class Recorder:
 class Transcriber:
     """Charge un modèle faster-whisper (lazy) et transcrit des WAV en texte."""
 
-    def __init__(self, model_size, language="auto", vocabulary=""):
+    def __init__(self, model_size, language="auto", vocabulary="", replacements=None):
         self.model_size = model_size
         self.language = language
         self.vocabulary = vocabulary
+        self.replacements = replacements or {}
         self._model = None
 
     @property
@@ -126,7 +144,13 @@ class Transcriber:
         from faster_whisper import WhisperModel
 
         log.info(f"Chargement du modèle Whisper '{self.model_size}'...")
-        self._model = WhisperModel(self.model_size, device="cpu", compute_type="int8")
+        options = {"device": "cpu", "compute_type": "int8"}
+        try:
+            # Modèle déjà sur le disque : aucun accès réseau.
+            self._model = WhisperModel(self.model_size, local_files_only=True, **options)
+        except Exception:
+            log.info("Modèle absent du disque, téléchargement...")
+            self._model = WhisperModel(self.model_size, **options)
         log.info("Modèle chargé.")
 
     def transcribe(self, wav_path) -> str:
@@ -141,4 +165,5 @@ class Transcriber:
             vad_filter=True,
             initial_prompt=self.vocabulary or None,
         )
-        return " ".join(s.text.strip() for s in segments).strip()
+        text = " ".join(s.text.strip() for s in segments).strip()
+        return apply_replacements(text, self.replacements)

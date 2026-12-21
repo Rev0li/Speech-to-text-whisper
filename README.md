@@ -2,7 +2,7 @@
 
 Local speech-to-text that types directly into your active input. Press a hotkey, speak, press again — the transcribed text appears where your cursor is.
 
-Runs 100% offline using [faster-whisper](https://github.com/SYSTRAN/faster-whisper). No cloud, no subscription, no GUI — just a small Python daemon.
+Runs offline using [faster-whisper](https://github.com/SYSTRAN/faster-whisper) — the network is only used once, to download the model. No cloud, no subscription, no GUI — just a small Python daemon.
 
 ---
 
@@ -12,7 +12,7 @@ Pre-built releases are published automatically by GitHub Actions on tagged commi
 
 1. Create a dedicated folder for the app, e.g. `Documents\whisper-type` — don't use `Downloads` directly.
 2. **Before extracting**, add a Windows Defender exclusion for that folder: `Windows Security → Virus & threat protection → Manage settings → Exclusions → Add an exclusion → Folder`. This app isn't code-signed (see [Roadmap](#roadmap--windows-port) for why), and Defender's ML heuristics commonly flag unsigned PyInstaller apps as `Trojan:Script/Wacatac.B!ml` and **delete the exe on sight** — a well-known false positive, not an actual detection. The exclusion only prevents future scans; if Defender already quarantined the file, restore it first from `Windows Security → Protection history → (the Wacatac entry) → Actions → Restore`.
-3. Grab `whisper-type-windows.zip` from the [Releases page](https://github.com/Rev0li/whisper-type/releases) and extract it into that excluded folder.
+3. Grab `whisper-type-windows.zip` from the [Releases page](https://github.com/Rev0li/Speech-to-text-whisper/releases) and extract it into that excluded folder.
 4. Run `whisper-type.exe`. Windows will likely also show **"Windows protected your PC"** (SmartScreen) — click **More info → Run anyway**; this is a separate, one-time warning per version (unrelated to the Defender exclusion above).
 5. Press **F9** to start/stop recording, **Ctrl+Alt+Q** to quit — see [Windows (dev)](#windows-dev) for the full hotkey table and configuration.
 
@@ -36,8 +36,8 @@ The first launch downloads the Whisper model (~461 MB for `small`) — the "load
 Requirements: Fedora (adapt the `dnf` line for other distros), Hyprland, Python 3.11+.
 
 ```bash
-git clone https://github.com/Rev0li/whisper-type
-cd whisper-type
+git clone https://github.com/Rev0li/Speech-to-text-whisper
+cd Speech-to-text-whisper
 ./install.sh
 ```
 
@@ -57,6 +57,8 @@ The install script:
 
 The daemon starts automatically with Hyprland. The Whisper model loads in the background (~15 s on launch, then stays in memory). The very first launch downloads the model (~461 MB for `small`).
 
+**Changing the shortcut:** `install.sh` binds SUPER+F9 in `hyprland.conf`. Edit that line to use another key. If your Hyprland config is not in `hyprland.conf` (e.g. Lua), bind a key to `toggle.sh` and run `start.sh` at startup yourself.
+
 ### Configuration
 
 Everything lives in `~/.config/whisper-type/config.toml` (created with defaults on first run):
@@ -66,6 +68,9 @@ model = "small"     # tiny | base | small | medium
 language = "fr"     # "fr" | "en" | "auto"
 vocabulary = ""     # names and jargon to recognize, e.g. "Vocabulaire : Docker, pull request, commit."
 hotkey = "f9"       # Windows only — Linux bind is managed by Hyprland
+
+[replacements]      # fixes applied after transcription: "heard" = "wanted" (keep last)
+"pool request" = "pull request"
 ```
 
 Restart the daemon after editing: `./stop.sh && ./start.sh` (Linux) or relaunch `whisper_type_win.py` (Windows).
@@ -86,8 +91,8 @@ If `wtype` fails, the daemon falls back to `xdotool`, then `ydotool`, then copie
 No installer needed for this path — this is the developer path, run from source with Python 3.11+ (for the pre-built `.exe`, see [Download](#download-windows)).
 
 ```powershell
-git clone https://github.com/Rev0li/whisper-type
-cd whisper-type
+git clone https://github.com/Rev0li/Speech-to-text-whisper
+cd Speech-to-text-whisper
 python -m venv .venv
 .venv\Scripts\pip install -r requirements-win.txt
 .venv\Scripts\pythonw whisper_type_win.py

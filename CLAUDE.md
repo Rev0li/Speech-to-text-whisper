@@ -14,7 +14,7 @@ Speech-to-text local : hotkey → micro → faster-whisper → texte tapé dans 
   notifications `notify-send`
 - `whisper_type_win.py` — l'entrée Windows : hotkey global (`keyboard`), orchestre
   `core.py`, typing presse-papier + Ctrl+V (`pyperclip`), toasts (`winotify`)
-- `config.py` — lit/crée `~/.config/whisper-type/config.toml` (clés : `model`, `language`, `vocabulary`, `hotkey`)
+- `config.py` — lit/crée `~/.config/whisper-type/config.toml` (clés : `model`, `language`, `vocabulary`, `hotkey`, table `replacements`)
 - `install.sh` — install one-shot Linux (deps dnf, venv, bind Hyprland **SUPER+F9**)
 - `start.sh` / `stop.sh` / `toggle.sh` — cycle de vie du daemon (PID file `/tmp/whisper-type.pid`, Linux uniquement)
 - `.github/workflows/release-windows.yml` — build PyInstaller (`whisper-type.exe`) + release GitHub sur tag `v*`

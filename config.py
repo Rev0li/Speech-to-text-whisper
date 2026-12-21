@@ -11,6 +11,7 @@ DEFAULTS = {
     "language": "fr",
     "hotkey":   "f9",
     "vocabulary": "",
+    "replacements": {},
 }
 
 _DEFAULT_TOML = """\
@@ -36,6 +37,11 @@ vocabulary = ""
 # Raccourci global — Windows uniquement (sous Linux, le bind est géré par Hyprland).
 # Une seule touche, ex. "f9". Syntaxe des combos : voir la doc du module Python `keyboard`.
 hotkey = "f9"
+
+# Corrections appliquées après la transcription : "entendu" = "voulu".
+# À garder en fin de fichier (section TOML).
+[replacements]
+# "pool request" = "pull request"
 """
 
 
