@@ -1,6 +1,7 @@
 """Tests unitaires pour core.py — TICKET-02."""
 
 import os
+import threading
 import wave
 from unittest.mock import Mock
 
@@ -19,6 +20,20 @@ class TestResolveLanguage:
 
     def test_en_left_unchanged(self):
         assert core._resolve_language("en") == "en"
+
+
+class TestReplacements:
+    def test_ignores_case_and_keeps_punctuation(self):
+        assert core.apply_replacements("Ouvre Révo  haute.", {"révo haute": "rev0auth"}) == "Ouvre rev0auth."
+
+    def test_leaves_longer_words_alone(self):
+        assert core.apply_replacements("les haies", {"haie": "X"}) == "les haies"
+
+    def test_applied_to_transcription(self):
+        t = core.Transcriber("tiny", replacements={"révo haute": "rev0auth"})
+        t._model = Mock()
+        t._model.transcribe.return_value = ([Mock(text=" révo"), Mock(text=" haute ")], None)
+        assert t.transcribe("fake.wav") == "rev0auth"
 
 
 class TestRecorderStop:
@@ -97,8 +112,33 @@ class TestRecorderStart:
         monkeypatch.setattr(sd, "InputStream", Mock(side_effect=OSError("pas de micro")))
 
         rec = core.Recorder()
-        rec.start()
 
+        assert rec.start() is False
+        assert rec.is_recording is False
+
+    def test_stop_during_opening_closes_the_stream(self, monkeypatch):
+        import sounddevice as sd
+
+        opening, release, stream = threading.Event(), threading.Event(), Mock()
+
+        def slow_open(**kwargs):
+            opening.set()
+            release.wait(2)
+            return stream
+
+        monkeypatch.setattr(sd, "InputStream", slow_open)
+        rec = core.Recorder()
+        starter = threading.Thread(target=rec.start)
+        stopper = threading.Thread(target=rec.stop)
+        starter.start()
+        assert opening.wait(2)
+        stopper.start()
+        stopper.join(0.1)
+        release.set()
+        starter.join(2)
+        stopper.join(2)
+
+        stream.close.assert_called_once()
         assert rec.is_recording is False
 
     def test_callback_appends_frames_only_while_recording(self, monkeypatch):
@@ -150,8 +190,23 @@ class TestTranscriberLoad:
         t = core.Transcriber(model_size="small", language="fr")
         t.load()
 
-        fake_whisper_model.assert_called_once_with("small", device="cpu", compute_type="int8")
+        fake_whisper_model.assert_called_once_with(
+            "small", local_files_only=True, device="cpu", compute_type="int8"
+        )
         assert t.is_loaded is True
+
+    def test_load_downloads_model_when_not_on_disk(self, monkeypatch):
+        import faster_whisper
+
+        model = Mock()
+        fake_whisper_model = Mock(side_effect=[FileNotFoundError("absent"), model])
+        monkeypatch.setattr(faster_whisper, "WhisperModel", fake_whisper_model)
+
+        t = core.Transcriber(model_size="small")
+        t.load()
+
+        assert t._model is model
+        assert "local_files_only" not in fake_whisper_model.call_args.kwargs
 
     def test_load_is_idempotent(self, monkeypatch):
         import faster_whisper

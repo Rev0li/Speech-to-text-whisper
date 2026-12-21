@@ -129,6 +129,19 @@ class _SyncThread:
         self._target()
 
 
+class TestStartRecording:
+    def test_warns_when_microphone_is_unavailable(self, wtw, monkeypatch):
+        wtw.recorder = Mock()
+        wtw.recorder.start.return_value = False
+        notify = Mock()
+        monkeypatch.setattr(wtw, "notify", notify)
+
+        wtw.start_recording()
+
+        notify.assert_called_once()
+        assert "micro" in notify.call_args.args[1].lower()
+
+
 class TestStopAndTranscribe:
     def test_no_audio_recorded_is_a_noop(self, wtw, monkeypatch):
         wtw.recorder = Mock()

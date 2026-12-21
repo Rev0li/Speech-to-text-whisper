@@ -28,10 +28,11 @@ _config = cfg.load()
 MODEL_SIZE = _config["model"]
 LANGUAGE   = _config["language"]
 VOCABULARY = _config["vocabulary"]
+REPLACEMENTS = _config["replacements"]
 HOTKEY     = _config["hotkey"]
 
 recorder    = core.Recorder()
-transcriber = core.Transcriber(MODEL_SIZE, LANGUAGE, VOCABULARY)
+transcriber = core.Transcriber(MODEL_SIZE, LANGUAGE, VOCABULARY, REPLACEMENTS)
 
 
 def notify(title, msg=""):
@@ -53,9 +54,11 @@ def load_model():
 
 
 def start_recording():
+    if not recorder.start():
+        notify("whisper-type", "Micro inaccessible — vérifie qu'il est branché")
+        return
     log.info("Enregistrement démarré...")
     notify("Enregistrement...", "Parle maintenant")
-    recorder.start()
 
 
 def stop_and_transcribe():
@@ -74,7 +77,7 @@ def stop_and_transcribe():
 
     try:
         text = transcriber.transcribe(wav_path)
-        log.info(f"Texte transcrit : {text!r}")
+        log.info(f"Texte transcrit ({len(text)} caractères)")
     finally:
         os.unlink(wav_path)
 
